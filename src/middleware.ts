@@ -1,7 +1,13 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { isDevAuthBypass } from '@/lib/auth/dev-bypass'
 
 export async function middleware(request: NextRequest) {
+  // Local UI exploration: skip Supabase session checks entirely.
+  if (isDevAuthBypass()) {
+    return NextResponse.next({ request })
+  }
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(

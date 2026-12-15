@@ -20,6 +20,12 @@ import {
   isAccountRole,
   type AccountRole,
 } from "@/lib/auth/roles";
+import {
+  createDevBypassUser,
+  getDevBypassAccount,
+  getDevBypassProfile,
+  isDevAuthBypass,
+} from "@/lib/auth/dev-bypass";
 
 interface Profile {
   id: string;
@@ -160,10 +166,17 @@ interface ProfileRow {
  * component, avoiding internal lock contention in the Supabase client.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [account, setAccount] = useState<AccountSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const bypass = isDevAuthBypass();
+  const [user, setUser] = useState<User | null>(
+    bypass ? createDevBypassUser() : null,
+  );
+  const [profile, setProfile] = useState<Profile | null>(
+    bypass ? getDevBypassProfile() : null,
+  );
+  const [account, setAccount] = useState<AccountSummary | null>(
+    bypass ? getDevBypassAccount() : null,
+  );
+  const [loading, setLoading] = useState(!bypass);
   // Why the account/role couldn't be established, when it couldn't.
   // Null on the happy path.
   const [statusDetail, setStatusDetail] = useState<string | null>(null);
@@ -171,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // local cookie read); the profile fetch crosses the network and
   // settles later. Callers that gate on `profile.*` need to know which
   // window they're in — see the type doc above.
-  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(!bypass);
 
   // Tracks the user ID we've successfully initiated/completed fetching
   // a profile for. This prevents redundant re-fetches and toggling
@@ -306,6 +319,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (isDevAuthBypass()) {
+      return;
+    }
+
     const supabase = createClient();
     let mounted = true;
 
@@ -381,6 +398,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [fetchProfile]);
 
   const signOut = useCallback(async () => {
+    if (isDevAuthBypass()) {
+      window.location.href = "/dashboard";
+      return;
+    }
     const supabase = createClient();
     await supabase.auth.signOut();
     setUser(null);
